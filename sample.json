@@ -1,0 +1,7 @@
+{
+  "batch": "community-rehearsal-1",
+  "fixtures": ["L1", "L2"],
+  "drafts": [
+    {"scene": "opening", "revision": "r1", "targets": {"L1": 80}}
+  ]
+}
