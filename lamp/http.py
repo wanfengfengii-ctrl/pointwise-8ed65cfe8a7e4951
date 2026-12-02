@@ -4,7 +4,7 @@ import json
 import logging
 from urllib.parse import parse_qs, urlsplit
 
-from lamp.apply import apply_activation, apply_adjustment, apply_withdrawal
+from lamp.apply import apply_activation, apply_adjustment, apply_adoption, apply_withdrawal
 from lamp.base import set_base
 from lamp.gateway import LampUnavailable, read_json
 from lamp.store import LampStore
@@ -115,6 +115,12 @@ class LampHandler(JsonHandler):
             return apply_adjustment(store, lamp, request_id, adjustment_id, body.get('delta'))
         if body.get('kind') == 'withdraw':
             return apply_withdrawal(store, lamp, request_id, adjustment_id)
+        if body.get('kind') == 'adopt':
+            return apply_adoption(
+                store, lamp, request_id, adjustment_id, body.get('session'),
+                body.get('policy'), body.get('seen_base'), body.get('lower'), body.get('upper'),
+                body.get('revision'),
+            )
         raise BusinessError('invalid_desk_action')
 
 

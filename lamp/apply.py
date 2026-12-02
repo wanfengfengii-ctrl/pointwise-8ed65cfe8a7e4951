@@ -127,3 +127,73 @@ def apply_withdrawal(store, lamp, request_id, adjustment_id):
     adjustment_id = require_identifier(adjustment_id, 'adjustment_id')
     identity = _identity(lamp, request_id, 'withdraw', {'adjustment_id': adjustment_id})
     return _apply_desk_action(store, identity, _remove_contribution)
+
+
+ADOPTION_POLICIES = ('fixed', 'onsite')
+
+
+def apply_adoption(
+    store, lamp, request_id, adjustment_id, session, policy, seen_base, lower, upper, revision,
+):
+    lamp = require_identifier(lamp, 'lamp')
+    request_id = require_identifier(request_id, 'request_id')
+    adjustment_id = require_identifier(adjustment_id, 'adjustment_id')
+    session = require_identifier(session, 'session')
+    revision = require_identifier(revision, 'revision')
+    if policy not in ADOPTION_POLICIES:
+        raise BusinessError('invalid_adoption_policy')
+    seen_base = require_integer_level(seen_base)
+    lower = require_integer_level(lower, 'invalid_adoption_interval')
+    upper = require_integer_level(upper, 'invalid_adoption_interval')
+    if lower > upper:
+        raise BusinessError('invalid_adoption_interval')
+    identity = _identity(lamp, request_id, 'adopt', {
+        'adjustment_id': adjustment_id,
+        'session': session,
+        'seen_base': seen_base,
+        'lower': lower,
+        'upper': upper,
+        'revision': revision,
+    })
+    receipt_identity = _identity(lamp, request_id, 'adopt', {'adjustment_id': adjustment_id})
+    with store.transaction(write=True) as connection:
+        original = store.find_execution(connection, request_id)
+        if original is not None:
+            assert_same_request(original['intent'], identity)
+            return original
+        previous = store.read_state(connection, lamp)
+        try:
+            if previous is None:
+                raise BusinessError('lamp_not_active', 404)
+            if previous.session != session:
+                raise BusinessError('session_changed', 409)
+            if adjustment_id not in previous.active:
+                raise BusinessError('adjustment_not_active', 409)
+            delta = previous.active[adjustment_id]
+            if policy == 'fixed' and previous.base != seen_base:
+                raise BusinessError('adoption_base_changed', 409)
+            candidate = (seen_base if policy == 'fixed' else previous.base) + delta
+            if not lower <= candidate <= upper:
+                raise BusinessError('adoption_out_of_range', 409)
+        except BusinessError as error:
+            execution = rejected_execution(identity, error)
+            store.save_rejection(connection, request_id, execution)
+            return execution
+        active = dict(previous.active)
+        del active[adjustment_id]
+        snapshot = LampSnapshot(
+            lamp=lamp,
+            base=candidate,
+            brightness=blend_level(candidate, active.values()),
+            sequence=previous.sequence + 1,
+            session=previous.session,
+            scene=previous.scene,
+            revision=previous.revision,
+            active=active,
+        )
+        receipt = freeze_receipt('desk', receipt_identity, snapshot)
+        store.write_effect(connection, snapshot, receipt)
+        execution = applied_execution(receipt)
+        execution['intent'] = identity
+        store.save_execution_detail(connection, request_id, execution)
+        return execution

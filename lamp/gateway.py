@@ -97,6 +97,13 @@ class LampGateway:
             'kind': 'withdraw', 'lamp': lamp, 'request_id': request_id, 'adjustment_id': adjustment_id,
         })
 
+    def apply_adoption(self, lamp, request_id, adjustment_id, session, policy, seen_base, lower, upper, revision):
+        return self._call('POST', '/_lamp/desk-action', data={
+            'kind': 'adopt', 'lamp': lamp, 'request_id': request_id,
+            'adjustment_id': adjustment_id, 'session': session, 'policy': policy,
+            'seen_base': seen_base, 'lower': lower, 'upper': upper, 'revision': revision,
+        })
+
     def get_current(self, lamp):
         return self._call('GET', '/current', query={'lamp': lamp})
 

@@ -55,6 +55,9 @@ class LampStore:
             CREATE TABLE IF NOT EXISTS light_rejections (request_id TEXT PRIMARY KEY, payload TEXT NOT NULL)
         ''')
         connection.execute('''
+            CREATE TABLE IF NOT EXISTS light_executions (request_id TEXT PRIMARY KEY, payload TEXT NOT NULL)
+        ''')
+        connection.execute('''
             CREATE TABLE IF NOT EXISTS light_activations (session TEXT PRIMARY KEY, payload TEXT NOT NULL)
         ''')
 
@@ -82,11 +85,22 @@ class LampStore:
         return ActionReceipt(**json.loads(row['payload'])) if row is not None else None
 
     def find_execution(self, connection, request_id):
+        row = connection.execute(
+            'SELECT payload FROM light_executions WHERE request_id = ?', (request_id,),
+        ).fetchone()
+        if row is not None:
+            return json.loads(row['payload'])
         receipt = self.find_receipt(connection, 'desk', request_id)
         if receipt is not None:
             return applied_execution(receipt)
         row = connection.execute('SELECT payload FROM light_rejections WHERE request_id = ?', (request_id,)).fetchone()
         return json.loads(row['payload']) if row is not None else None
+
+    def save_execution_detail(self, connection, request_id, execution):
+        connection.execute(
+            'INSERT INTO light_executions VALUES (?, ?) ON CONFLICT(request_id) DO NOTHING',
+            (request_id, encode(execution)),
+        )
 
     def save_rejection(self, connection, request_id, execution):
         connection.execute('INSERT INTO light_rejections VALUES (?, ?)', (request_id, encode(execution)))

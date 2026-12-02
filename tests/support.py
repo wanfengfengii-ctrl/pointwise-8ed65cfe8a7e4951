@@ -150,6 +150,20 @@ class Rehearsal:
             'lamp': lamp, 'request_id': request_id, 'adjustment_id': target,
         }, status=status)
 
+    def adopt(self, request_id, target, *, lamp='L1', session='S', revision='r2',
+              seen_base=60, lower=70, upper=80, status=200):
+        return self.desk('POST', '/adoptions', data={
+            'request_id': request_id, 'lamp': lamp, 'session': session,
+            'adjustment_id': target, 'seen_base': seen_base,
+            'lower': lower, 'upper': upper, 'revision': revision,
+        }, status=status)
+
+    def adoption(self, request_id, *, status=200):
+        return self.desk('GET', '/adoptions', request_id=request_id, status=status)
+
+    def adoption_policy(self):
+        return self.desk('GET', '/adoptions/policy')
+
     def current(self, lamp='L1'):
         return self.desk('GET', '/current', lamp=lamp)
 
